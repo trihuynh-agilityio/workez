@@ -29,7 +29,7 @@ Load the session tools with one `ToolSearch` query: `select:mcp__ccd_session__st
 
 **Wake shortcut** (session mode, before step 1): when state `phase` is `build`, `wave_session` is set and `${CLAUDE_PLUGIN_ROOT}/scripts/wave-result.sh <feature-name> <state wave> status` says `starting`, `running` or `waiting_review`, end the turn with no text: the wave session is still working, and steps 1 and 2 (fetches, `gh-watch.sh` for every task) would only cost tokens on every wake. Any other status goes on to step 1.
 
-In session mode this session only orchestrates: each wave runs in its own new session (lanes, task PRs, the wait for merge, step 4b fixes: `workez:run-wave`), so a wave never reads the history of earlier waves. Its result file is `<runtime>/wave-<n>.json`, written only by `${CLAUDE_PLUGIN_ROOT}/scripts/wave-result.sh` (`WR` below), where `<runtime>` is `<project root>/.claude/workflow/<feature-name>`. `state.json` stays this session's.
+In session mode this session only orchestrates: each wave runs in its own new session (lanes, task PRs, the wait for merge, the fixes of its step 4: `workez:run-wave`), so a wave never reads the history of earlier waves. Its result file is `<runtime>/wave-<n>.json`, written only by `${CLAUDE_PLUGIN_ROOT}/scripts/wave-result.sh` (`WR` below), where `<runtime>` is `<project root>/.claude/workflow/<feature-name>`. `state.json` stays this session's.
 
 ## 1. Preconditions
 
@@ -88,7 +88,7 @@ First batch: for each newly `done` task `swap-label <issue> status:in-review sta
 
 ## Notable issues
 
-The log is `<project root>/.claude/workflow/<feature-name>/notes.md`: one line per event, `- <subject>: <what> → <outcome>`, subject the task's `#<n>` (local tracker: its title), `verify` or `integration`, never a `T<n>` id. Log only decision points a final reviewer needs, never routine passes. The final PR (and a `workez:build-task` PR) gets a short section condensed from it: read `notes.md`; write a file whose first line is `## Notable issues`, then at most 8 one-line bullets: merge lines about one issue or item, unresolved items (blocked, still open, wontfix, left to the user, FAIL, UNVERIFIED) first, an item a later line resolves (a verify FAIL before `verify: PASS after fix round <n>`) shown as resolved, drop noise, keep `#<n>` issue and PR references so GitHub links them, no paragraphs. Lines `auto-merged PR #<n> (<sha>)` (local tracker: `auto-merged MR <branch> (<sha>)`), written by `merge-task-pr.sh` when `auto_merge.task_prs` is on, become one bullet listing the PRs. `None.` when `notes.md` is missing or empty.
+The log is `<project root>/.claude/workflow/<feature-name>/notes.md`: one line per event, `- <subject>: <what> → <outcome>`, subject the task's `#<n>` (local tracker: its title), `verify` or `integration`, never a `T<n>` id. Log only decision points a final reviewer needs, never routine passes. The final PR (and a `workez:build-task` PR) gets a short section condensed from it: read `notes.md`; write a file whose first line is `## Notable issues`, then at most 8 one-line bullets: merge lines about one issue or item, unresolved items (blocked, still open, wontfix, deferred or minor with their follow-up issue, left to the user, FAIL, UNVERIFIED) first, an item a later line resolves (a verify FAIL before `verify: PASS after fix round <n>`) shown as resolved, drop noise, keep `#<n>` issue and PR references so GitHub links them, no paragraphs. Lines `auto-merged PR #<n> (<sha>)` (local tracker: `auto-merged MR <branch> (<sha>)`), written by `merge-task-pr.sh` when `auto_merge.task_prs` is on, become one bullet listing the PRs. `None.` when `notes.md` is missing or empty.
 
 ## Task labels
 
@@ -123,4 +123,4 @@ In session mode the per-task fields (`tasks`, `settled`, `loop_id`) live in `wav
 - Never edit `intent.md` or `spec.md`; `plan.md` and `plan-fix.md` are not edited here at all.
 - Opus only for this skill and `run-wave`; the lanes and implementer are Sonnet; GitHub writes are Haiku (`workez:github-ops`), one batch per decision point; PR states and the watch use `gh-watch.sh`.
 - Report concisely at each stop: wave number, per-task status, PR links, the wave session link, and what the user does next.
-- In session mode never run a wave's lanes, watch or step 4b fixes here, and never write `wave-<n>.json` except through `wave-result.sh`.
+- In session mode never run a wave's lanes, watch or `run-wave` step 4 fixes here, and never write `wave-<n>.json` except through `wave-result.sh`.

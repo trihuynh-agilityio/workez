@@ -2,13 +2,14 @@
 # The record of one build wave, kept by the wave session that runs it (state.json stays the main session's).
 #   wave-result.sh <feature> <n> init [--session <id>]
 #   wave-result.sh <feature> <n> set <key>=<value>...      keys: status, reason, session, loop_id (null clears it)
-#   wave-result.sh <feature> <n> task <T> <key>=<value>... keys: status, pr, fix_rounds
+#   wave-result.sh <feature> <n> task <T> <key>=<value>... keys: status, pr, fix_rounds, extra_rounds
 #   wave-result.sh <feature> <n> handled <T> <id>...       review/feedback ids already dealt with
 #   wave-result.sh <feature> <n> settled <pr>...           PR numbers that need no more watching
 #   wave-result.sh <feature> <n> get | status | list-handled | list-settled
 # File: .claude/workflow/<feature>/wave-<n>.json
 #   {"wave":2,"session":"","status":"starting","reason":"","tasks":{"T3":{"status":"todo","pr":null,
 #    "handled_feedback":[],"fix_rounds":0}},"settled":[],"loop_id":null}
+# extra_rounds (absent means 0): fix rounds the user granted beyond the 2 of run-wave step 4.
 # Wave status: starting running waiting_review left_to_user merged blocked failed.
 # Task status: todo resume waiting done closed blocked.
 # init creates the file (status starting) or, when it exists, keeps its tasks, settled and handled ids and
@@ -76,10 +77,10 @@ case "$cmd" in
       [[ "$kv" == *=* ]] || die "expected key=value, got '$kv'"
       case "$k" in
         status) [[ "$TASK_STATUSES" == *" $v "* ]] || die "bad task status '$v'"; apply --arg t "$t" --arg v "$v" '.tasks[$t].status = $v' ;;
-        pr | fix_rounds)
+        pr | fix_rounds | extra_rounds)
           [[ "$v" =~ ^[0-9]+$ ]] || die "$k must be a number, got '$v'"
           apply --arg t "$t" --arg k "$k" --argjson v "$v" '.tasks[$t][$k] = $v' ;;
-        *) die "unknown task key '$k' (status, pr, fix_rounds)" ;;
+        *) die "unknown task key '$k' (status, pr, fix_rounds, extra_rounds)" ;;
       esac
     done ;;
   handled)

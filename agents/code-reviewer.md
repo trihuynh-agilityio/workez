@@ -60,6 +60,6 @@ A list, most severe first. Each finding:
 - **Problem**: one or two sentences.
 - **Fix**: one line.
 
-Blocker means wrong or unsafe behaviour or a violated requirement. Major means a real defect or a missing test for a requirement. Minor means polish or a small risk.
+Blocker means wrong or unsafe behaviour or a violated requirement. Major means a real defect or a missing test for a requirement. Any defect a user can see or feel is at least major, however small: a visual glitch or flash, an accessibility error (wrong or nested ARIA roles, missing label, focus lost), lost or reset user input, a wrong message. Minor means polish or a small risk that no user would notice: naming, a comment, an internal edge case with no visible effect.
 
 End with one verdict line: `Verdict: PASS` (no blocker and no major) or `Verdict: CHANGES_REQUIRED`. Add `Reviewed range: <base>..HEAD` and the hash of the newest code commit you saw. No padding: with no findings, write `No findings.` and the verdict.

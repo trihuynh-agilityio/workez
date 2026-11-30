@@ -2,7 +2,7 @@
 # Read-only watch over task PRs, for the build-feature cron and its position step. Writes nothing,
 # never prints comment text, so a run with nothing new needs no agent.
 #   gh-watch.sh <branch:issue>... [--handled <id,id,...>] [--settled <pr,pr,...>] [--no-feedback] [--ready]
-#               [--until-settled [--interval <sec>] [--timeout <min>|<n>s] [--grace <sec>]]
+#               [--hold <sec>] [--until-settled [--interval <sec>] [--timeout <min>|<n>s] [--grace <sec>]]
 # Output, one line each:
 #   STATE <branch> <OPEN|MERGED|CLOSED|NONE> <pr|-> <issue>     the most recent PR of the branch
 #   FEEDBACK <pr> <id> <author>                                  new feedback on an OPEN PR
@@ -13,6 +13,11 @@
 # .claude/workflow.json; ids in --handled, bodies with <!-- workflow-reply -->, bodies that are only
 # github.review_trigger and APPROVED reviews with an empty body are dropped.
 # --settled: PR numbers whose MERGED or CLOSED state the workflow already labelled.
+# --hold (default 900 seconds, 0 turns it off): while any check of an OPEN PR is pending (a CI reviewer may
+# still be posting), its FEEDBACK and CHECKS lines are held back, so one review's findings reach the fix step
+# together, in one round. The hold ends when no check is pending, or once the oldest new feedback item is
+# --hold seconds old (an item without a date counts as old); a failed check with no feedback waits until no
+# check is pending. CONFLICT lines are never held.
 # CHECKS and CONFLICT ids name the PR's head commit (12 characters), so --handled drops them until
 # a new push; pending checks and an UNKNOWN mergeable state print nothing.
 # --no-feedback: states only (the final PR watch), so new comments, checks or conflicts never wake an agent.
@@ -42,14 +47,15 @@
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/config.sh" || exit 2
 pairs=(); handled=","; settled=","; feedback=1; ready=0
-until=0; interval=30; timeout_arg=120; grace=60; opt_set=0
-usage="usage: gh-watch.sh <branch:issue>... [--handled <ids>] [--settled <prs>] [--no-feedback] [--ready] [--until-settled [--interval <sec>] [--timeout <min>|<n>s] [--grace <sec>]]"
+until=0; interval=30; timeout_arg=120; grace=60; hold=900; opt_set=0
+usage="usage: gh-watch.sh <branch:issue>... [--handled <ids>] [--settled <prs>] [--no-feedback] [--ready] [--hold <sec>] [--until-settled [--interval <sec>] [--timeout <min>|<n>s] [--grace <sec>]]"
 while (($#)); do
   case "$1" in
     --handled) handled=",${2:-},"; shift 2 ;;
     --settled) settled=",${2:-},"; shift 2 ;;
     --no-feedback) feedback=0; shift ;;
     --ready) ready=1; shift ;;
+    --hold) hold="${2:-}"; shift 2 ;;
     --until-settled) until=1; shift ;;
     --interval) interval="${2:-}"; opt_set=1; shift 2 ;;
     --timeout) timeout_arg="${2:-}"; opt_set=1; shift 2 ;;
@@ -59,6 +65,7 @@ while (($#)); do
   esac
 done
 ((${#pairs[@]})) || { echo "$usage" >&2; exit 2; }
+[[ "$hold" =~ ^[0-9]+$ ]] || { echo "$usage" >&2; exit 2; }
 if ((until)); then
   ((${#pairs[@]} == 1 && feedback)) || { echo "$usage (--until-settled takes one pair and not --no-feedback)" >&2; exit 2; }
   [[ "$interval" =~ ^[0-9]+$ && "$grace" =~ ^[0-9]+$ ]] || { echo "$usage" >&2; exit 2; }
@@ -77,7 +84,7 @@ if ! wf_local; then
   trigger="$(jq -c '.github.review_trigger // ""' "$WF_CONFIG")"
 fi
 
-# jq filter shared by the three feedback endpoints; prints "<id> <author>". gh -q takes no jq
+# jq filter shared by the three feedback endpoints; prints "<id> <author> <age in seconds>" (no date: a large age). gh -q takes no jq
 # arguments, so the config values go in as JSON literals.
 keep='.[]
   | select(.user.login as $u | '"$authors"' | index($u))
@@ -85,7 +92,8 @@ keep='.[]
   | select(($b | contains("<!-- workflow-reply -->")) | not)
   | select('"$trigger"' == "" or ($b | gsub("^\\s+|\\s+$"; "")) != '"$trigger"')
   | select(((.state // "") == "APPROVED" and ($b | test("^\\s*$"))) | not)
-  | "\(.id) \(.user.login)"'
+  | ((.submitted_at // .created_at // null) | if . then (now - fromdateiso8601 | floor) else 999999999 end) as $age
+  | "\(.id) \(.user.login) \($age)"'
 
 # Prints "<head sha12> <mergeable> <failed check count> <full head sha> <pending check count> <total check count>". A check failed when a check run concluded
 # FAILURE, TIMED_OUT, STARTUP_FAILURE or ACTION_REQUIRED, or a status context is FAILURE or ERROR;
@@ -103,7 +111,7 @@ emit() { pass_out+="$*"$'\n'; }
 watch_pass() {
   pass_out=""; pass_err=""
   local settled_new=0 feedback_new=0 ready_new=0 pair branch issue row state pr head sha mergeable failed full pending total
-  local pr_fb path items id author rem tip now
+  local pr_fb path items id author age rem tip now held_lines oldest
   if wf_local; then
     git -C "$WF_TOP" fetch -q --prune "$(wf_remote)" 2>/dev/null || [[ -z "$(wf_remote)" ]] \
       || { pass_err="gh-watch: git fetch $(wf_remote) failed"; return 2; }
@@ -149,23 +157,32 @@ watch_pass() {
     head="$(gh pr view "$pr" --repo "$repo" --json headRefOid,mergeable,statusCheckRollup -q "$head_q")" \
       || { pass_err="gh-watch: gh pr view failed for $pr"; return 2; }
     read -r sha mergeable failed full pending total <<<"$head"
-    pr_fb=0
-    if ((${failed:-0} > 0)) && [[ "$handled" != *",checks-$sha,"* ]]; then
-      emit "CHECKS $pr checks-$sha"; feedback_new=1; pr_fb=1
-    fi
+    pr_fb=0; held_lines=""; oldest=0
     if [[ "$mergeable" == CONFLICTING && "$handled" != *",conflict-$sha,"* ]]; then
       emit "CONFLICT $pr conflict-$sha"; feedback_new=1; pr_fb=1
+    fi
+    if ((${failed:-0} > 0)) && [[ "$handled" != *",checks-$sha,"* ]]; then
+      held_lines+="CHECKS $pr checks-$sha"$'\n'
     fi
 
     for path in "pulls/$pr/reviews" "pulls/$pr/comments" "issues/$pr/comments"; do
       items="$(gh api "repos/$repo/$path" --paginate -q "$keep")" \
         || { pass_err="gh-watch: gh api $path failed"; return 2; }
-      while read -r id author; do
+      while read -r id author age; do
         [[ -n "$id" && "$handled" != *",$id,"* ]] || continue
-        emit "FEEDBACK $pr $id $author"
-        feedback_new=1; pr_fb=1
+        held_lines+="FEEDBACK $pr $id $author"$'\n'
+        ((${age:-0} > oldest)) && oldest="${age:-0}"
       done <<<"$items"
     done
+
+    # Batch: hold the PR's findings while a check is still pending, up to --hold seconds of the oldest item.
+    if [[ -n "$held_lines" ]]; then
+      if ((${pending:-0} > 0 && hold > 0 && oldest < hold)); then
+        pr_fb=1
+      else
+        pass_out+="$held_lines"; feedback_new=1; pr_fb=1
+      fi
+    fi
 
     if ((ready && !pr_fb && ${failed:-0} == 0 && ${pending:-0} == 0)) && [[ "$mergeable" == MERGEABLE && "$handled" != *",ready-$sha,"* ]]; then
       # Until-settled grace: a PR with no checks at all may just not have its CI registered yet.
