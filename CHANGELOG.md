@@ -10,6 +10,8 @@ Add each change under `Unreleased` as you make it. `tools/release.sh` turns that
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-11-30
+
 ### Added
 - Wave sessions. In Claude Desktop `build-feature` runs each wave in its own new session (new skill `run-wave`: lanes, task PRs, the wait for merge, step 4b fixes) and `verify-feature` in another, instead of one long session whose history every wave re-read. The main session (`<feature> · orchestrator`) only orchestrates: it starts `<feature> · wave <n>` through `scripts/handoff.sh` (writes `handoff.md`), is woken when the wave ends, reads `scripts/wave-result.sh`'s `wave-<n>.json`, archives the finished session and starts the next one. Without the Desktop session tools everything runs in the main session as before.
 
@@ -129,7 +131,8 @@ First release of workez: a Claude Code plugin that takes a feature from intent t
 - `setup` skill to configure a project (`.claude/workflow.json`, permissions, `.gitignore`) and `doctor` skill to check tools, configuration and GitHub access.
 - Project configuration in `.claude/workflow.json`: naming, Conventional Commits rules (`conventions`) and commit trailers (`commit_trailers`); see `templates/workflow.example.json`.
 
-[Unreleased]: https://github.com/trihuynh-agilityio/workez/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/trihuynh-agilityio/workez/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/trihuynh-agilityio/workez/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/trihuynh-agilityio/workez/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/trihuynh-agilityio/workez/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/trihuynh-agilityio/workez/compare/v0.6.0...v0.7.0
