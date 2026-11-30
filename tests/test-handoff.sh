@@ -86,6 +86,8 @@ wr 2 set loop_id=null >/dev/null
 wr 2 task T3 status=waiting pr=31 >/dev/null
 [[ "$(jq -c '.tasks.T3' $J)" == '{"status":"waiting","pr":31,"handled_feedback":[],"fix_rounds":0}' ]] && ok "wave-result: task creates an entry with defaults" || ko "wave-result: task: $(jq -c .tasks $J)"
 wr 2 task T3 fix_rounds=2 >/dev/null
+wr 2 task T3 extra_rounds=1 >/dev/null && [[ "$(jq -c '.tasks.T3.extra_rounds' $J)" == 1 ]] && ok "wave-result: extra_rounds" || ko "wave-result: extra_rounds"
+wr 2 task T3 extra_rounds=x >/dev/null 2>&1 && ko "wave-result: extra_rounds must be a number" || ok "wave-result: extra_rounds must be a number"
 wr 2 handled T3 c1 r7 c1 >/dev/null; wr 2 handled T3 r7 >/dev/null
 [[ "$(jq -c '.tasks.T3 | [.fix_rounds, .pr, (.handled_feedback | sort)]' $J)" == '[2,31,["c1","r7"]]' ]] && ok "wave-result: fix_rounds, handled without duplicates" || ko "wave-result: handled: $(jq -c .tasks $J)"
 wr 2 settled 31 30 31 >/dev/null

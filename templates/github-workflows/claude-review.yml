@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 0  # full history, so a re-review can diff from the last reviewed commit
 
       - uses: anthropics/claude-code-action@v1
         with:
@@ -47,6 +47,20 @@ jobs:
             Focus only on: (1) bugs, (2) security issues, (3) missing tests.
             Do NOT modify any files or push commits. Post findings as PR comments,
             ordered by severity, citing file and line. If nothing significant, say so briefly.
+
+            Before reviewing, read the PR description and comments (gh pr view --comments).
+            - Scope: if the description has a "### Scope" part, its Files list is the whole
+              task. Ask for a missing test only when that test file is in the list; raise a
+              file outside it only for a bug this diff causes there.
+            - Already decided: do not raise again an item listed under "Decided, not to be
+              raised again" or among the open minor findings of the description, nor one
+              answered in a comment that contains "<!-- workflow-reply -->" (fixed, or
+              wontfix with a reason), unless new commits changed that code.
+            - Re-review: find the "Reviewed commit: <sha>" line of your own latest review
+              comment. If there is one, review only git diff <sha> <PR head sha> (head sha
+              from gh pr view --json headRefOid) and say so; if there is none, review the
+              whole PR.
+            End your summary comment with the line "Reviewed commit: <PR head sha>".
           claude_args: |
             --max-turns 10
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"

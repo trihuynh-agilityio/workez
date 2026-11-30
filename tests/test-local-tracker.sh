@@ -55,6 +55,10 @@ ops comment demo "Spec approved." >/dev/null && grep -q "Spec approved." .claude
   && ok "comment: feature log" || ko "comment"
 [[ "$(ops swap-label local status:todo status:in-progress)" == local* ]] && ok "swap-label: task is a no-op" || ko "swap-label task"
 [[ "$(ops create-sub-issue demo "Add x" T1)" == "local - new"* ]] && ok "create-sub-issue: local" || ko "create-sub-issue"
+echo "- naming in x.ts" >"$T/fu.md"
+out="$(ops create-followup-issue "Follow-up: add x" --body-file "$T/fu.md")"; out2="$(ops create-followup-issue "Follow-up: add x" --body-file "$T/fu.md")"
+[[ "$out" == *"follow-ups.md - new" && "$out2" == *"already existed" && "$(grep -c '^## Follow-up: add x$' .claude/workflow/follow-ups.md)" == 1 ]] \
+  && ok "create-followup-issue: local file, one section per title" || ko "create-followup-issue: $out / $out2"
 ops close-issue demo >/dev/null 2>&1 && ko "close-issue refused the feature" || ok "close-issue: refuses the feature"
 printf '# Intent: X\nStatus: draft.\n' >"$T/draft.md"; mkdir -p specs/x && cp "$T/draft.md" specs/x/intent.md
 ops create-issue specs/x/intent.md >/dev/null 2>&1 && ko "create-issue: unapproved" || ok "create-issue: refuses an unapproved intent"

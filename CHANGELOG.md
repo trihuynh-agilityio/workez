@@ -10,6 +10,19 @@ Add each change under `Unreleased` as you make it. `tools/release.sh` turns that
 
 ## [Unreleased]
 
+### Added
+- `github-ops` operation `create-followup-issue <title> --body-file <path> [pr]` (label `follow-up`; an open issue with the same title gets the body as a comment). With the local tracker, `local-ops.sh` writes it to `.claude/workflow/follow-ups.md`.
+- `gh-watch.sh --hold <sec>` (default 900, `0` turns it off): while a check of an OPEN PR is pending (a CI reviewer may still be posting), its FEEDBACK and CHECKS lines are held back until no check is pending or the oldest new feedback item is that old. One review's findings then reach `run-wave` step 4 together, in one fix round. CONFLICT lines are never held.
+- `wave-result.sh` task key `extra_rounds`: fix rounds the user granted beyond the 2 of `run-wave` step 4.
+
+### Changed
+- `run-wave` step 4 rates each `fix` item blocker or major. A `minor` item never uses a fix round: it is noted and goes to one follow-up issue per PR, so a PR with only minor findings merges without a fix round. When the 2 fix rounds are used up, the user picks with `AskUserQuestion`: one more fix round, merge with the open items in the follow-up issue (not while a check is red), or fix by hand.
+- Fewer CI review rounds on a task PR after the local review. `code-reviewer` rates any defect a user can see or feel (a visual flash, an accessibility error, lost input, a wrong message) at least major, so `review-task` fixes it before the PR instead of listing it as a minor. `write-plan` requires a test file in a task's **Files** for every non-test file whose behaviour changes and a **Tests** case for every behaviour its **Covers** asks for, with a new fifth `## Checks` part `### Task tests`; `create-task-issues` shows a missing test file as a gap on the approval screen. The task PR's `## Workflow details` gets a `### Scope` part (the task's Files and the local review's `wontfix` decisions). `run-wave` step 4 triages an item that restates one already answered `wontfix` as `repeat`: handled with no fix round, no reply and no note.
+- `templates/github-workflows/claude-review.yml`: the prompt reads the PR's `### Scope`, does not re-raise items already decided or answered in a `<!-- workflow-reply -->` comment, and on a re-review looks only at `git diff <last Reviewed commit> <head>`; it ends each review with `Reviewed commit: <sha>`. The checkout fetches full history (`fetch-depth: 0`). Projects that copied the template keep the old prompt until they copy it again.
+
+### Fixed
+- `build-task`'s PR watch sent review feedback and failed checks to `build-feature` step 4b, which moved to `run-wave` step 4 in 0.10.0. It now runs `run-wave` step 4 and records handled ids, fix rounds and a blocked PR in its own `state.json` instead of `wave-<n>.json`.
+
 ## [0.10.0] - 2026-11-30
 
 ### Added

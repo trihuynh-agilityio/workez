@@ -66,7 +66,7 @@ From: [intent.md](intent.md) and [spec.md](spec.md).
 - Line 2 is always `Status: draft.` when the file is first written.
 - `## Standards` has one line per standard from `workez:project-context`: `- <standard>: <file> (section <heading>)`, or `- structure: none found for <area>`. The reviewer and implementer read it as "the standards files the plan lists".
 - Each task is a heading `## T<n>: <title>  [ ]` placed under its wave heading, with the fields in section 4. The title becomes the description of the task's commit and PR title, so when `workflow.json` has `conventions` write it as Conventional Commits wants a description: imperative, starting lowercase, no trailing period, short enough that `<type>(<scope>): <title>` stays within `conventions.subject_max_length` (for example `add the save search button`).
-- `## Checks` has four parts, in this order: `### AC coverage`, `### Parallel safety`, `### Size`, `### Test plan`.
+- `## Checks` has five parts, in this order: `### AC coverage`, `### Parallel safety`, `### Size`, `### Test plan`, `### Task tests`.
 
 ## 4. Waves and tasks
 
@@ -90,12 +90,12 @@ Every task has, in this order:
 
 - **Lane**: `A`, `B` or `solo`.
 - **Goal**: one or two lines.
-- **Files**: the precise and complete list of files created (`(new)`), modified or deleted, tests included, each path in backticks: one line (`` `src/a.ts` (new), `src/a.test.ts` ``) or a bullet list under the line. A moved file needs only its new path.
+- **Files**: the precise and complete list of files created (`(new)`), modified or deleted, tests included, each path in backticks: one line (`` `src/a.ts` (new), `src/a.test.ts` ``) or a bullet list under the line. A moved file needs only its new path. Every non-test file whose behaviour changes has its test file here too (new or existing); only files with no behaviour (types, config, styles, docs) may go without one. A reviewer then never asks for a test the task is not allowed to write.
 - **Placement**: for each new or changed non-test file, the folder or layer it goes in and why, citing the structure rule as `file (section)`. When a helper is reused, name it. When no structure rule exists for that area, write `Placement: no structure rules for <area>; not checked.`
 - **Size**: estimated lines and file count, for example `~180 lines, 4 files`.
 - **Covers**: the requirement ids (`R1`, `R2`).
 - **Depends on**: task ids from earlier waves only, or `none`.
-- **Tests**: test files and key cases, including the spec's boundary values.
+- **Tests**: test files and key cases, including the spec's boundary values. Every behaviour that the requirements in **Covers** ask of this task's files has a case here, and each test file is in **Files**.
 - **Verify**: the exact command that runs only this task's tests, built from `commands.test` in `.claude/workflow.json` (and how to run one file, from `CLAUDE.md`).
 - **Done when**: concrete, checkable criteria.
 - **Type** (only when `workflow.json` has `conventions`): the Conventional Commits type of the change, one of `conventions.commit_types`: `feat` for new behaviour, `fix` for a bug fix, `test` for tests only (the acceptance tests of wave 0), `refactor`, `docs`, `build`, `ci`, `chore`, ... It names the task's branch and its commits.
@@ -134,6 +134,7 @@ If the task has no UI change, leave the UI check out.
   - `### Parallel safety`: for each wave, the files touched by each lane, confirming no overlap.
   - `### Size`: every task with its estimated lines and files, confirming each is under the `task_limits`.
   - `### Test plan`: a table `Requirement | Acceptance test file | Task that writes it | Tasks that make it pass`.
+  - `### Task tests`: for each task, each non-test file in its **Files** whose behaviour changes, with its test file (also in **Files**), or `no behaviour` for a file that needs none. Confirm every behaviour of the task's **Covers** has a case in its **Tests**.
 
 ## 6. Rules
 

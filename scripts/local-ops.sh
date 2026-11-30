@@ -205,6 +205,16 @@ case "$op" in
       if [[ "$s" == NONE ]]; then echo "$b NONE"; else printf '%s\t%s\t%s\n' "$b" "$s" "$b"; fi
     done
     ;;
+  create-followup-issue)
+    # Local: the follow-up goes to .claude/workflow/follow-ups.md, one section per title (idempotent).
+    [[ $# -ge 3 && "$2" == --body-file ]] || usage "<title> --body-file <path> [pr]"
+    title="$1"; text="$(cat "$3")" || die "cannot read $3"; f="$DIR/follow-ups.md"
+    if [[ -f "$f" ]] && grep -qxF "## $title" "$f"; then
+      printf '\n%s\n' "$text" >>"$f"; echo "$f - already existed"
+    else
+      printf '\n## %s\n\n%s\n' "$title" "$text" >>"$f"; echo "$f - new"
+    fi
+    ;;
   get-pr-feedback) echo "no new feedback" ;;
   get-pr-checks) echo "no failed checks" ;;
   append-pr-section)
@@ -232,6 +242,6 @@ case "$op" in
     echo "$b $md $how"
     ;;
   *)
-    echo "usage: local-ops.sh <create-issue|find-issue|get-issue|comment|swap-label|list-sub-issues|create-sub-issue|create-task-issue|close-issue|find-pr|create-pr|get-pr-state|get-pr-feedback|get-pr-checks|append-pr-section> ..." >&2
+    echo "usage: local-ops.sh <create-issue|find-issue|get-issue|comment|swap-label|list-sub-issues|create-sub-issue|create-task-issue|close-issue|find-pr|create-pr|get-pr-state|get-pr-feedback|get-pr-checks|append-pr-section|create-followup-issue> ..." >&2
     exit 2 ;;
 esac
