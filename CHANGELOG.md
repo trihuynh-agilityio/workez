@@ -10,6 +10,12 @@ Add each change under `Unreleased` as you make it. `tools/release.sh` turns that
 
 ## [Unreleased]
 
+### Added
+- Wave sessions. In Claude Desktop `build-feature` runs each wave in its own new session (new skill `run-wave`: lanes, task PRs, the wait for merge, step 4b fixes) and `verify-feature` in another, instead of one long session whose history every wave re-read. The main session (`<feature> · orchestrator`) only orchestrates: it starts `<feature> · wave <n>` through `scripts/handoff.sh` (writes `handoff.md`), is woken when the wave ends, reads `scripts/wave-result.sh`'s `wave-<n>.json`, archives the finished session and starts the next one. Without the Desktop session tools everything runs in the main session as before.
+
+### Changed
+- `claim-feature.sh` writes an `orchestrator` file for the session that runs `build-feature`; other sessions of the feature are still recorded in `sessions.tsv` but no longer take the `owner`, and `wave-result.sh` / `handoff.sh` commands attribute the feature. Per-task wave state (`tasks`, `settled`, `loop_id`) moves from `state.json` to `wave-<n>.json` in session mode.
+
 ## [0.9.0] - 2026-11-27
 
 ### Added

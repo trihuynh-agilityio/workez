@@ -95,6 +95,22 @@ jq -n --arg d "$PWD/$W/omega/state.json" '{session_id:"s7", transcript_path:"/t/
 echo '{"feature":"omega","phase":"build","status":"in_progress"}' >$W/omega/state.json
 jq -n --arg d "$PWD/$W/omega/state.json" '{session_id:"s7", transcript_path:"/t/s7.jsonl", tool_name:"Write", tool_input:{file_path:$d}}' | bash $SRC/hooks/claim-feature.sh
 [[ "$(tail -n 1 $S | cut -f3)" == build && "$(wc -l <$S | tr -d ' ')" == $((n + 2)) ]] && ok "claim: a phase change adds a mark" || ko "claim: phase change: $(cat $S)"
+
+# Orchestrator rule: build-feature writes the orchestrator file; other sessions then never take owner.
+claim s7 Skill '{"skill":"workez:build-feature","args":"omega"}'
+[[ "$(cat $W/omega/orchestrator)" == s7 && "$(cat $W/omega/owner)" == s7 ]] && ok "claim: Skill build-feature writes orchestrator and owner" || ko "claim: orchestrator: $(cat $W/omega/orchestrator 2>&1)"
+n="$(wc -l <$S | tr -d ' ')"
+claim s9 Skill '{"skill":"workez:run-wave","args":"omega 2"}'
+claim s9 Write "{\"file_path\":\"$PWD/$W/omega/state.json\"}"
+[[ "$(cat $W/omega/owner)" == s7 && "$(cat $W/omega/orchestrator)" == s7 ]] && ok "claim: another session's Skill/Write keeps owner while an orchestrator exists" || ko "claim: owner moved: $(cat $W/omega/owner)"
+[[ "$(wc -l <$S | tr -d ' ')" -gt "$n" && "$(tail -n 1 $S | cut -f2)" == s9 ]] && ok "claim: that session is still marked in sessions.tsv" || ko "claim: no mark: $(cat $S)"
+claim s9 Bash '{"command":"bash /p/scripts/wave-result.sh omega 2 set status=running"}'
+n="$(wc -l <$S | tr -d ' ')"
+claim s10 Bash '{"command":"cd /x && /p/scripts/handoff.sh omega"}'
+claim s10 Write "{\"file_path\":\"$PWD/$W/omega/wave-2.json\"}"
+[[ "$(cat $W/omega/owner)" == s7 && "$(awk -F'\t' '$2 == "s10"' $S | wc -l | tr -d ' ')" == 1 ]] && ok "claim: wave-result.sh, handoff.sh and wave-N.json attribute the feature" || ko "claim: attribution: $(cat $S)"
+claim s11 Skill '{"skill":"workez:build-feature","args":"omega"}'
+[[ "$(cat $W/omega/orchestrator)" == s11 && "$(cat $W/omega/owner)" == s11 ]] && ok "claim: build-feature by hand in another session takes over" || ko "claim: takeover"
 rm -rf $W/omega
 
 # ---- build-lock.sh ----
