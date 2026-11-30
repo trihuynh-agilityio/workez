@@ -29,7 +29,7 @@ Load the session tools with one `ToolSearch` query: `select:mcp__ccd_session__st
 
 **Wake shortcut** (session mode, before step 1): when state `phase` is `build`, `wave_session` is set and `${CLAUDE_PLUGIN_ROOT}/scripts/wave-result.sh <feature-name> <state wave> status` says `starting`, `running` or `waiting_review`, end the turn with no text: the wave session is still working, and steps 1 and 2 (fetches, `gh-watch.sh` for every task) would only cost tokens on every wake. Any other status goes on to step 1.
 
-In session mode this session only orchestrates: each wave runs in its own new session (lanes, task PRs, the wait for merge, step 4b fixes: `workez:run-wave`), so a wave never reads the history of earlier waves. Its result file is `<runtime>/wave-<n>.json`, written only by `${CLAUDE_PLUGIN_ROOT}/scripts/wave-result.sh` (`WR` below), where `<runtime>` is `<project root>/.claude/workflow/<feature-name>`. `state.json` stays this session's.
+In session mode this session only orchestrates: each wave runs in its own new session (lanes, task PRs, the wait for merge, the fixes of its step 4: `workez:run-wave`), so a wave never reads the history of earlier waves. Its result file is `<runtime>/wave-<n>.json`, written only by `${CLAUDE_PLUGIN_ROOT}/scripts/wave-result.sh` (`WR` below), where `<runtime>` is `<project root>/.claude/workflow/<feature-name>`. `state.json` stays this session's.
 
 ## 1. Preconditions
 
@@ -123,4 +123,4 @@ In session mode the per-task fields (`tasks`, `settled`, `loop_id`) live in `wav
 - Never edit `intent.md` or `spec.md`; `plan.md` and `plan-fix.md` are not edited here at all.
 - Opus only for this skill and `run-wave`; the lanes and implementer are Sonnet; GitHub writes are Haiku (`workez:github-ops`), one batch per decision point; PR states and the watch use `gh-watch.sh`.
 - Report concisely at each stop: wave number, per-task status, PR links, the wave session link, and what the user does next.
-- In session mode never run a wave's lanes, watch or step 4b fixes here, and never write `wave-<n>.json` except through `wave-result.sh`.
+- In session mode never run a wave's lanes, watch or `run-wave` step 4 fixes here, and never write `wave-<n>.json` except through `wave-result.sh`.
