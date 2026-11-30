@@ -10,6 +10,8 @@ Add each change under `Unreleased` as you make it. `tools/release.sh` turns that
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-11-30
+
 ### Added
 - `github-ops` operation `create-followup-issue <title> --body-file <path> [pr]` (label `follow-up`; an open issue with the same title gets the body as a comment). With the local tracker, `local-ops.sh` writes it to `.claude/workflow/follow-ups.md`.
 - `gh-watch.sh --hold <sec>` (default 900, `0` turns it off): while a check of an OPEN PR is pending (a CI reviewer may still be posting), its FEEDBACK and CHECKS lines are held back until no check is pending or the oldest new feedback item is that old. One review's findings then reach `run-wave` step 4 together, in one fix round. CONFLICT lines are never held.
@@ -145,7 +147,8 @@ First release of workez: a Claude Code plugin that takes a feature from intent t
 - `setup` skill to configure a project (`.claude/workflow.json`, permissions, `.gitignore`) and `doctor` skill to check tools, configuration and GitHub access.
 - Project configuration in `.claude/workflow.json`: naming, Conventional Commits rules (`conventions`) and commit trailers (`commit_trailers`); see `templates/workflow.example.json`.
 
-[Unreleased]: https://github.com/trihuynh-agilityio/workez/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/trihuynh-agilityio/workez/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/trihuynh-agilityio/workez/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/trihuynh-agilityio/workez/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/trihuynh-agilityio/workez/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/trihuynh-agilityio/workez/compare/v0.7.0...v0.8.0
