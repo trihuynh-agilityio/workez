@@ -7,6 +7,13 @@
 #     (for example `/workez:design-feature search-notes` run by hand to take over a stalled feature).
 # next-phase.sh hands a feature's next phase only to its owner; build-lock.sh keeps one session from
 # building two features at once. Never blocks anything; any problem is ignored.
+# Orchestrator rule: `Skill workez:build-feature <feature>` also writes .claude/workflow/<feature>/orchestrator
+# (the session that runs the waves; running build-feature by hand in another session takes it over). While
+# that file names another session, this session never writes owner: the wave and verify sessions the
+# orchestrator opens run workez skills of the feature, and the owner must stay the orchestrator so
+# next-phase.sh keeps handing off there. Such a session is still marked in sessions.tsv.
+# Also detected: a Bash command running wave-result.sh or handoff.sh <feature>, and a Write/Edit of
+# .claude/workflow/<feature>/wave-<n>.json (a wave session's own work), so its tokens are attributed.
 # It also appends `<unix ts> <session id> <phase> <transcript path>` (tab separated) to
 # .claude/workflow/<feature>/sessions.tsv for every feature it detects, unless the session's latest mark
 # anywhere is already this feature in the same phase. token-usage.sh reads these marks to attribute a
@@ -19,11 +26,11 @@ session="$(jq -r '.session_id // empty' <<<"$input" 2>/dev/null)"
 [[ -n "$session" ]] || exit 0
 DIR="$WF_PROJECT/.claude/workflow"
 
-features=()
+features=(); orchestrate=()
 case "$(jq -r '.tool_name // empty' <<<"$input")" in
   Write | Edit | MultiEdit)
     path="$(jq -r '.tool_input.file_path // empty' <<<"$input")"
-    [[ "$path" =~ \.claude/workflow/([^/]+)/state\.json$ ]] && features+=("${BASH_REMATCH[1]}")
+    [[ "$path" =~ \.claude/workflow/([^/]+)/(state\.json|wave-[0-9]+\.json)$ ]] && features+=("${BASH_REMATCH[1]}")
     ;;
   Bash)
     while IFS= read -r f; do [[ -n "$f" ]] && features+=("$f"); done < <(
@@ -31,11 +38,17 @@ case "$(jq -r '.tool_name // empty' <<<"$input")" in
         grep -oE ">[[:space:]]*[\"']?[^[:space:]\"';&|>]*\.claude/workflow/[^/[:space:]\"']+/state\.json" |
         sed -E 's#.*\.claude/workflow/([^/]+)/state\.json$#\1#'
     )
+    while IFS= read -r f; do [[ -n "$f" ]] && features+=("$f"); done < <(
+      jq -r '.tool_input.command // empty' <<<"$input" |
+        grep -oE '(^|[[:space:];&|(/])(wave-result|handoff)\.sh[[:space:]]+[A-Za-z0-9][A-Za-z0-9._-]*' |
+        awk '{print $2}'
+    )
     ;;
   Skill)
     skill="$(jq -r '.tool_input.skill // empty' <<<"$input")"
     arg="$(jq -r '.tool_input.args // empty' <<<"$input" | awk '{print $1}')"
     [[ "$skill" == workez:* && "$arg" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] && features+=("$arg")
+    [[ "$skill" == workez:build-feature && "$arg" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && -d "$DIR/$arg" ]] && orchestrate+=("$arg")
     ;;
 esac
 
@@ -53,6 +66,11 @@ mark() {
 for f in "${features[@]}"; do
   [[ "$f" != . && "$f" != .. && -d "$DIR/$f" ]] || continue
   mark "$f"
+  if [[ " ${orchestrate[*]:-} " == *" $f "* ]]; then printf '%s\n' "$session" >"$DIR/$f/orchestrator" 2>/dev/null
+  else
+    orch="$(cat "$DIR/$f/orchestrator" 2>/dev/null)"
+    [[ -n "$orch" && "$orch" != "$session" ]] && continue
+  fi
   [[ "$(cat "$DIR/$f/owner" 2>/dev/null)" == "$session" ]] && continue
   printf '%s\n' "$session" >"$DIR/$f/owner" 2>/dev/null
 done

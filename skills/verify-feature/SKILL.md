@@ -11,6 +11,8 @@ Phase 4. Per-task checks ran on isolated task branches; this verifies the whole 
 
 Arguments: `<feature-name> [--dry-run]`. With `--dry-run`, run only the read-only parts (step 1 reads, no state write, no worktree) and for every other step print one line "would do: …" naming the commands, files and GitHub calls. Write nothing, create nothing, call no `swap-label`, `comment`, `append-pr-section` or `note.sh`.
 
+It may run in its own Claude Desktop session started by `workez:build-feature` (titled `<feature-name> · verify`). The approval of `plan-fix.md` happens in that session. It never starts `workez:build-feature` itself: "Failure handling" step 5 writes the state, and the `Stop` hook of the orchestrating session starts the fix build.
+
 ## Paths
 
 - Settings: `<project root>/.claude/workflow.json` (`docs_dir`, `commands`, `lanes`, and as `<base>` the `BASE=` line of `${CLAUDE_PLUGIN_ROOT}/scripts/worktree.sh base`: `branches.base`, else the repository's default branch).
