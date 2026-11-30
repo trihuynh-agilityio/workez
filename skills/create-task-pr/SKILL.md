@@ -47,6 +47,7 @@ Push only the task branch: `git push -u <remote> <Branch>`, run from the worktre
    - `Refs #<sub-issue number>` (from `Issue:`). No closing keyword such as Closes or Fixes.
    - The requirements the task covers, from `Covers:`.
    - The review summary from `<docs_dir>/<feature-name>/reviews/<task-id>.md`: the number of rounds, the final verdict, and the minor findings still open.
+   - A `### Scope` part, for the CI reviewer: `Files:` the task's **Files** list from the plan, as is (anything else is out of this task's scope), then `Decided, not to be raised again:` one bullet per finding of the review report with status `wontfix: <reason>` (`<problem> — wontfix: <reason>`), or `none`. Keep it short; the minor findings above already count as known.
    - Only if the task has a `UI check:`: the content of its local `result.md` (its path and file list lines left out), then a `### Screenshots` section so the reviewer sees the UI without running it. Get it from `${CLAUDE_PLUGIN_ROOT}/scripts/publish-evidence.sh <task-id> <docs_dir>/<feature-name>/evidence/<task-id> <PR target>`, run from the worktree: it pushes the screenshots to the never-merged branch `<PR target>-evidence` and prints one Markdown image per screenshot, linked by commit so the images never change. Paste its output as is. List the other local evidence files (logs, traces) by name only.
    - As the very last line: `Created by workflow; review and merge by a human.`
 3. Write the whole body to `<project root>/.claude/workflow/<feature-name>/pr-<task-id>.md`.
