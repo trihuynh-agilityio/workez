@@ -12,8 +12,9 @@
 # With several features ready, the one whose state changed first goes now, the next at the next stop.
 # Several sessions may run features in one project: a feature goes only to the session that owns it,
 # the one whose id claim-feature.sh wrote to .claude/workflow/<feature>/owner (it wrote the state or
-# started the feature's skill). A feature with no owner file (a state written before that hook existed)
-# goes to a session whose transcript names its state.json, or to any session when there is no transcript.
+# started the feature's skill; while .claude/workflow/<feature>/orchestrator names another session, the
+# wave and verify sessions that session opened never take the owner file from it). A feature with no
+# owner file (a state written before that hook existed) goes to a session whose transcript names its state.json, or to any session when there is no transcript.
 # Another session's feature is never taken: it waits for its owner, or for the user to run its skill.
 # A stop inside a turn that this hook started (stop_hook_active) still hands off: every hand-off marks
 # its state handed_off first, so each state is handed off once and the chain cannot loop.
