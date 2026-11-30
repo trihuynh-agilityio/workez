@@ -23,9 +23,17 @@ bash "$SRC/scripts/gh-watch.sh" feat/b:12 --no-feedback >/dev/null; rc=$?
 [[ $rc == 10 ]] && ok "--no-feedback: merged PR exits 10" || ko "--no-feedback merged rc $rc"
 out="$(bash "$SRC/scripts/gh-watch.sh" feat/a:11 --handled 1,3,7,9)"; rc=$?
 [[ $rc == 0 && "$out" != *CHECKS* && "$out" != *CONFLICT* ]] && ok "passing and cancelled checks, mergeable: nothing new" || ko "clean PR: rc $rc $out"
-out="$(bash "$SRC/scripts/gh-watch.sh" feat/d:14)"; rc=$?
+out="$(bash "$SRC/scripts/gh-watch.sh" feat/d:14 --hold 0)"; rc=$?
 [[ $rc == 20 && "$out" == *"CHECKS 15 checks-bbbbbbbbbbbb"* && "$out" == *"CONFLICT 15 conflict-bbbbbbbbbbbb"* ]] \
   && ok "failed check and conflict on the head commit exit 20" || ko "checks/conflict: rc $rc $out"
+out="$(bash "$SRC/scripts/gh-watch.sh" feat/d:14 --handled 9)"; rc=$?
+[[ $rc == 20 && "$out" == *"CONFLICT 15"* && "$out" != *CHECKS* && "$out" != *FEEDBACK* ]] \
+  && ok "hold: a failed check waits while another check is pending, a conflict does not" || ko "hold checks: rc $rc $out"
+out="$(bash "$SRC/scripts/gh-watch.sh" feat/h:22 --handled 9 --hold 999999999)"; rc=$?
+[[ $rc == 0 && "$out" != *FEEDBACK* && "$out" != *READY* ]] && ok "hold: feedback waits while the review check is pending" || ko "hold feedback: rc $rc $out"
+out="$(bash "$SRC/scripts/gh-watch.sh" feat/h:22 --handled 9)"; rc=$?
+[[ $rc == 20 && "$out" == *"FEEDBACK 21 30 bot[bot]"* ]] && ok "hold: feedback older than --hold is released" || ko "hold release: rc $rc $out"
+bash "$SRC/scripts/gh-watch.sh" feat/h:22 --hold x >/dev/null 2>&1; [[ $? == 2 ]] && ok "hold: a non-integer value is a usage error" || ko "bad hold"
 out="$(bash "$SRC/scripts/gh-watch.sh" feat/d:14 --handled 9,checks-bbbbbbbbbbbb,conflict-bbbbbbbbbbbb)"; rc=$?
 [[ $rc == 0 && "$out" != *CHECKS* && "$out" != *CONFLICT* ]] && ok "handled check and conflict ids are dropped" || ko "handled checks: rc $rc $out"
 out="$(bash "$SRC/scripts/gh-watch.sh" feat/d:14 --no-feedback)"; rc=$?
@@ -59,7 +67,7 @@ out="$($W feat/f:18 --until-settled --handled 9 --interval 1 --timeout 20s --gra
 [[ $rc == 30 && "$out" == *"READY 18 ready-dddddddddddd"* && "$(grep -c 'pr view 18' "$GHW_LOG")" -ge 2 && "$(grep -c '^STATE' <<<"$out")" == 1 ]] \
   && ok "until-settled: pending then green is READY, only the final pass printed" || ko "until pending->green: rc $rc $out"
 SECONDS=0
-out="$($W feat/d:14 --until-settled --interval 1 --timeout 20s)"; rc=$?
+out="$($W feat/d:14 --until-settled --interval 1 --timeout 20s --hold 0)"; rc=$?
 [[ $rc == 20 && "$out" == *"CHECKS 15 checks-bbbbbbbbbbbb"* && $SECONDS -lt 3 ]] && ok "until-settled: failed check exits 20 at once" || ko "until checks: rc $rc $out"
 out="$($W feat/a:11 --handled 9 --until-settled --interval 1 --timeout 20s)"; rc=$?
 [[ $rc == 20 && "$out" == *FEEDBACK* ]] && ok "until-settled: feedback exits 20" || ko "until feedback: rc $rc $out"
