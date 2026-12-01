@@ -59,10 +59,20 @@ Then commit the approved plan, numbers included, to the feature's integration br
 
 ## 5. Hand off
 
-Write `.claude/workflow/<feature-name>/state.json` (create the folder with `mkdir -p` if needed; use `Write`) with exactly this content, so the `Stop` hook starts `workez:build-feature` (the plan was approved in step 1, so no further command is needed):
+Write `.claude/workflow/<feature-name>/state.json` (create the folder with `mkdir -p` if needed; use `Write`) with exactly this content (`handed_off` true, so the `Stop` hook does not start the build in this session):
 
 ```json
-{"feature": "<feature-name>", "phase": "tasks", "status": "done", "handed_off": false}
+{"feature": "<feature-name>", "phase": "tasks", "status": "done", "handed_off": true}
 ```
 
-Report a table: task, issue number, branch name, and any failures. Do not push or start implementation yourself: the `Stop` hook starts `workez:build-feature`.
+Report a table: task, issue number, branch name, and any failures. Do not push or start implementation yourself, and do not invoke `workez:build-feature`. End with these two lines for the user, in a `text` code block each:
+
+```text
+/clear
+```
+
+```text
+/workez:build-feature <feature-name>
+```
+
+and say in one sentence why: the build runs in a fresh context, because this session's history (intent, spec, plan) is read again on every turn of the build and is not needed there (in Claude Desktop that was most of the build's cost), and a command the user types is the turn that may open the wave sessions. Without Claude Desktop the same two commands apply.

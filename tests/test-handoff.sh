@@ -99,6 +99,21 @@ wr 2 init --session local_b >/dev/null
 [[ "$(jq -r .session $J)" == local_b ]] && ok "wave-result: init --session replaces the session" || ko "wave-result: session"
 ls $W/*.tmp* >/dev/null 2>&1 && ko "wave-result: temp file left behind" || ok "wave-result: no temp files left"
 [[ "$(wr 3 list-settled)" != "" ]] && ok "wave-result: another wave's file is separate (no file: error)" || ko "wave-result: wave 3"
+# wait: returns at once when the status is outside --while, times out (40) while it stays inside, and
+# returns 0 once another writer moves the status out of the set.
+wr 2 set status=merged >/dev/null
+out="$(wr 2 wait --timeout 5 --interval 1)"; rc=$?
+[[ $rc == 0 && "$out" == "WAVE 2 merged local_b "* ]] && ok "wave-result: wait returns when the status is done" || ko "wave-result: wait done: $rc [$out]"
+wr 2 set status=running >/dev/null
+out="$(wr 2 wait --timeout 1 --interval 1)"; rc=$?
+[[ $rc == 40 && "$out" == "WAVE 2 running local_b "* ]] && ok "wave-result: wait times out with 40" || ko "wave-result: wait timeout: $rc [$out]"
+( sleep 2; wr 2 set status=left_to_user 'reason=PR #3: conflict' >/dev/null ) &
+out="$(wr 2 wait --timeout 20 --interval 1)"; rc=$?; wait
+[[ $rc == 0 && "$out" == "WAVE 2 left_to_user local_b PR #3: conflict" ]] && ok "wave-result: wait sees a change by another writer" || ko "wave-result: wait change: $rc [$out]"
+out="$(wr 2 wait --while left_to_user,running --timeout 1 --interval 1)"; rc=$?
+[[ $rc == 40 ]] && ok "wave-result: wait --while keeps waiting on listed statuses" || ko "wave-result: wait --while: $rc [$out]"
+wr 2 wait --while bogus >/dev/null 2>&1; [[ $? == 2 ]] && ok "wave-result: wait rejects a bad status" || ko "wave-result: wait bad status"
+wr 2 set status=starting >/dev/null
 
 bad() { wr "$@" >/dev/null; [[ $? == 2 ]] && ok "wave-result: $* exits 2" || ko "wave-result: $* did not exit 2"; }
 bad 2 set status=nonsense
