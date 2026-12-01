@@ -13,7 +13,7 @@ Start light: read `<project root>/.claude/workflow/<feature>/handoff.md` (the br
 
 An optional third argument `inline` means this runs in the main session (no Desktop session tools): then, when the wave is merged, read `${CLAUDE_PLUGIN_ROOT}/skills/build-feature/SKILL.md` and carry it out from step 1 instead of ending.
 
-End every turn with one short line `WAVE <n> <status>: <what>`: the main session is woken after each turn.
+End every turn with one short line `WAVE <n> <status>: <what>`. The main session follows this wave through `wave-<n>.json` (it blocks on `WR … wait` in its own turn), so write each status change with `WR … set status=…` before you end a turn; that file, not your turn-end line, is what moves the build on.
 
 ## 1. Position
 

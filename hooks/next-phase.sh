@@ -5,7 +5,7 @@
 #   plan       / done / handed_off=false -> design-feature       (Phase 1 -> Phase 2)
 #   design     / done / handed_off=false -> write-plan           (Phase 2 -> Phase 3)
 #   write-plan / done / handed_off=false -> create-task-issues   (asks the user to approve the plan)
-#   tasks      / done / handed_off=false -> build-feature        (runs after the plan approval, no user command)
+#   tasks      / done / handed_off=false -> build-feature        (older states only: create-task-issues now hands off with /clear and /workez:build-feature)
 #   build      / done / handed_off=false -> verify-feature       (build-feature sets this only after every task PR is merged and the final PR is open)
 # Anything else (build in progress, waiting_review, blocked, verify, done, and a standalone build-task
 # with phase task) never advances.
