@@ -10,6 +10,8 @@ Add each change under `Unreleased` as you make it. `tools/release.sh` turns that
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-01
+
 ### Added
 - `wave-result.sh <feature> <n> wait [--while <statuses>] [--timeout <sec>] [--interval <sec>]`: blocks with no model until the wave's status leaves the listed set (exit 0) or the timeout passes (exit 40, default 540 s).
 
@@ -154,7 +156,8 @@ First release of workez: a Claude Code plugin that takes a feature from intent t
 - `setup` skill to configure a project (`.claude/workflow.json`, permissions, `.gitignore`) and `doctor` skill to check tools, configuration and GitHub access.
 - Project configuration in `.claude/workflow.json`: naming, Conventional Commits rules (`conventions`) and commit trailers (`commit_trailers`); see `templates/workflow.example.json`.
 
-[Unreleased]: https://github.com/trihuynh-agilityio/workez/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/trihuynh-agilityio/workez/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/trihuynh-agilityio/workez/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/trihuynh-agilityio/workez/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/trihuynh-agilityio/workez/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/trihuynh-agilityio/workez/compare/v0.8.0...v0.9.0
