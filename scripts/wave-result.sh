@@ -6,6 +6,7 @@
 #   wave-result.sh <feature> <n> handled <T> <id>...       review/feedback ids already dealt with
 #   wave-result.sh <feature> <n> settled <pr>...           PR numbers that need no more watching
 #   wave-result.sh <feature> <n> get | status | list-handled | list-settled
+#   wave-result.sh <feature> <n> wait [--while <s1,s2,...>] [--timeout <sec>] [--interval <sec>]
 # File: .claude/workflow/<feature>/wave-<n>.json
 #   {"wave":2,"session":"","status":"starting","reason":"","tasks":{"T3":{"status":"todo","pr":null,
 #    "handled_feedback":[],"fix_rounds":0}},"settled":[],"loop_id":null}
@@ -16,11 +17,15 @@
 # sets status starting again. Prints "WAVE <n> starting". "status" prints "WAVE <n> <status> <session|-> <reason>"
 # ("WAVE <n> none -" when there is no file). list-handled and list-settled print comma-separated ids for
 # gh-watch.sh --handled / --settled. Writes are atomic (temp file, then mv). Exit 2 on bad usage.
+# wait blocks with no model while the status is one of --while (default starting,running,waiting_review),
+# reading the file every --interval seconds (default 15), and prints the status line when it leaves that
+# set (exit 0) or when --timeout seconds pass (default 540, under Bash's 10-minute cap; exit 40). The main
+# session calls it in its own turn, so a whole build stays in the turn the user started.
 
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/config.sh" || exit 2
 
-usage() { echo "usage: wave-result.sh <feature> <n> init [--session <id>] | set k=v... | task <T> k=v... | handled <T> <id>... | settled <pr>... | get | status | list-handled | list-settled" >&2; exit 2; }
+usage() { echo "usage: wave-result.sh <feature> <n> init [--session <id>] | set k=v... | task <T> k=v... | handled <T> <id>... | settled <pr>... | get | status | list-handled | list-settled | wait [--while s,...] [--timeout sec] [--interval sec]" >&2; exit 2; }
 die() { echo "wave-result.sh: $1" >&2; exit 2; }
 (($# >= 3)) || usage
 
@@ -105,5 +110,30 @@ case "$cmd" in
     else echo "WAVE $n none - "; fi ;;
   list-handled) (($# == 0)) || usage; need_file; jq -r '[.tasks[].handled_feedback[]] | unique | join(",")' "$file" ;;
   list-settled) (($# == 0)) || usage; need_file; jq -r '.settled | join(",")' "$file" ;;
+  wait)
+    while_set="starting,running,waiting_review"; timeout=540; interval=15
+    while (($# > 0)); do
+      (($# >= 2)) || usage
+      case "$1" in
+        --while) while_set="$2" ;;
+        --timeout) [[ "$2" =~ ^[0-9]+$ ]] || die "bad timeout '$2'"; timeout="$2" ;;
+        --interval) [[ "$2" =~ ^[0-9]+$ && "$2" -gt 0 ]] || die "bad interval '$2'"; interval="$2" ;;
+        *) usage ;;
+      esac
+      shift 2
+    done
+    for s in ${while_set//,/ }; do [[ "$WAVE_STATUSES" == *" $s "* ]] || die "bad status '$s'"; done
+    line() {
+      if [[ -f "$file" ]]; then
+        jq -r '"WAVE \(.wave) \(.status) \(if (.session // "") == "" then "-" else .session end) \(.reason // "")"' "$file"
+      else echo "WAVE $n none - "; fi
+    }
+    end=$((SECONDS + timeout))
+    while :; do
+      cur="none"; [[ -f "$file" ]] && cur="$(jq -r '.status' "$file" 2>/dev/null)"
+      [[ ",$while_set," == *",$cur,"* ]] || { line; exit 0; }
+      ((SECONDS >= end)) && { line; exit 40; }
+      sleep "$interval"
+    done ;;
   *) usage ;;
 esac

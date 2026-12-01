@@ -45,7 +45,7 @@
 4. **Build** – two lanes in parallel: implementer → size/format guard → review loop → Playwright UI check → task PR. A watch starts the next wave after you merge, fixes PR feedback and failed CI checks, and tells you about merge conflicts. In Claude Desktop each wave runs in its own session (`<feature> · wave <n>`) and verify in another, so no wave re-reads the history of the earlier ones; the main session only orchestrates.
 5. **Verify** – checks, E2E, an AC table and a whole-feature review on a throwaway merge with the base branch; PASS or FAIL with a fix plan.
 
-The `Stop` hook moves from one phase to the next. Nothing in the workflow approves or force-pushes, and by default it merges nothing: you merge every task PR and the final PR. To review only the final PR, see [Review only the final PR](#review-only-the-final-pr).
+The `Stop` hook moves from one phase to the next, except into the build: after you approve the plan and its issues exist, type `/clear` and then `/workez:build-feature <feature>`, so the build starts in a fresh context. Nothing in the workflow approves or force-pushes, and by default it merges nothing: you merge every task PR and the final PR. To review only the final PR, see [Review only the final PR](#review-only-the-final-pr).
 
 **One small change?** `/workez:build-task <change>` (or `#<issue>`) skips the phases: you approve a one-task plan, and it runs the same pipeline (implementer, review loop, UI check, full test suite) to one PR straight to the base branch, then watches it until you merge.
 
